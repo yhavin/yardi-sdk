@@ -6,17 +6,16 @@ Author: Yakir Havin
 
 
 import logging
-import lxml.etree as ET
-from xml.dom import minidom
-import re
 import os
+import re
+from xml.dom import minidom
 
-from zeep import Client as ZeepClient
-from zeep.transports import Transport
+import lxml.etree as ET
+from dotenv import load_dotenv
 from requests import Session
 from requests.auth import HTTPBasicAuth
-from dotenv import load_dotenv
-
+from zeep import Client as ZeepClient
+from zeep.transports import Transport
 
 load_dotenv()
 
@@ -100,7 +99,7 @@ class Client:
             else:
                 return response
         except Exception as e:
-            raise Exception(f"Error calling {endpoint_name}: {e}")
+            raise Exception(f"Error calling {endpoint_name}: {type(e).__module__}.{type(e).__name__}: {e}") from e
         
     @staticmethod
     def _mask_wsdl(wsdl: str):
@@ -111,7 +110,7 @@ class Client:
 class Response:
     def __init__(self, response: ET._Element, raw_output: bool):
         if not isinstance(response, ET._Element):
-            raise ValueError("Response is not an lxml Element instance.")
+            raise TypeError("Response is not an lxml Element instance.")
         
         self.response = response
 
