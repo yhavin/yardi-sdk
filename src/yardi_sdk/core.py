@@ -6,17 +6,18 @@ Author: Yakir Havin
 
 
 import logging
-import lxml.etree as ET
-from xml.dom import minidom
-import re
 import os
+import re
+from xml.dom import minidom
 
+import lxml.etree as ET
+from dotenv import load_dotenv
+from requests import Session
+from requests.adapters import HTTPAdapter
+from requests.auth import HTTPBasicAuth
+from urllib3.util.retry import Retry
 from zeep import Client as ZeepClient
 from zeep.transports import Transport
-from requests import Session
-from requests.auth import HTTPBasicAuth
-from dotenv import load_dotenv
-
 
 load_dotenv()
 
@@ -61,7 +62,8 @@ class Client:
             username: str = os.getenv("USERNAME"),
             password: str = os.getenv("PASSWORD"),
             log_level=logging.ERROR,
-            debug_to: str | list[str] | None = None
+            debug_to: str | list[str] | None = None,
+            retries: int = 0
         ):
         logging.getLogger("zeep").setLevel(log_level)
 
@@ -78,6 +80,17 @@ class Client:
         self.wsdl = wsdl
         session = Session()
         session.auth = HTTPBasicAuth(username, password)
+
+        if retries:
+            retry = Retry(
+                total=retries,
+                status_forcelist=(502, 503, 504),
+                allowed_methods=None,
+                backoff_factor=2,
+                raise_on_status=False
+            )
+            session.mount("https://", HTTPAdapter(max_retries=retry))
+
         if debug_to is not None:
             session.hooks["response"].append(make_debug_hook(debug_to))
         transport = Transport(session=session)
@@ -100,7 +113,7 @@ class Client:
             else:
                 return response
         except Exception as e:
-            raise Exception(f"Error calling {endpoint_name}: {e}")
+            raise Exception(f"Error calling {endpoint_name}: {type(e).__module__}.{type(e).__name__}: {e}") from e
         
     @staticmethod
     def _mask_wsdl(wsdl: str):
@@ -111,7 +124,7 @@ class Client:
 class Response:
     def __init__(self, response: ET._Element, raw_output: bool):
         if not isinstance(response, ET._Element):
-            raise ValueError("Response is not an lxml Element instance.")
+            raise TypeError("Response is not an lxml Element instance.")
         
         self.response = response
 
